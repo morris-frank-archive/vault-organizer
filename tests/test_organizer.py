@@ -1,10 +1,12 @@
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from vault_organizer import OrganizerError, catalog, load_plan, review_login
+from vault_organizer import OrganizerError, apply, catalog, load_plan, review_login
 
 
 class OrganizerTest(unittest.TestCase):
@@ -55,15 +57,46 @@ class OrganizerTest(unittest.TestCase):
     def test_url_and_username_require_individual_approval(self):
         login = {"username": "current", "uris": [{"uri": "https://example.invalid", "match": 2}]}
         change = {"review_username": True, "review_urls": True}
-        for approvals, expected in [
-            (["new", "n", "r", "https://example.net", "n", ""], {}),
+        for approval, expected in [
+            (1, {}),
             (
-                ["new", "y", "r", "https://example.net", "y", ""],
+                0,
                 {
                     "username": "new",
                     "uris": [{"uri": "https://example.net", "match": 3}],
                 },
             ),
         ]:
-            with patch("builtins.input", side_effect=approvals):
+            with (
+                patch("vault_organizer.choose", side_effect=[1, approval, 2, 1, approval, 0]),
+                patch("builtins.input", side_effect=["new", "https://example.net"]),
+            ):
                 self.assertEqual(review_login(login, change), expected)
+
+    def test_duplicate_trash_requires_per_item_approval_and_never_prints_secrets(self):
+        items = [
+            {"id": name, "name": name, "type": 1, "revisionDate": "1", "login": login}
+            for name, login in [
+                ("Current", {"password": "password-canary", "totp": "totp-canary"}),
+                ("Old", {"password": "password-canary"}),
+                ("Uncertain", {}),
+            ]
+        ]
+        prepared = [({"duplicate_group": "account"}, item, item["name"], None, None) for item in items]
+        for choices, answers, deleted in [
+            ([], [], []),
+            ([1, 2], [0, 1], [("delete", "item", "Old")]),
+            ([0, 1, 2], [0, 0, 0], [("delete", "item", name) for name in ("Current", "Old", "Uncertain")]),
+        ]:
+            output = io.StringIO()
+            with (
+                patch("vault_organizer.bw", return_value=items) as bw,
+                patch("vault_organizer.choose", side_effect=[choices, *answers]),
+                redirect_stdout(output),
+            ):
+                apply(prepared, {}, bulk_approved=False)
+            self.assertEqual([call.args for call in bw.call_args_list if call.args[0] == "delete"], deleted)
+            for label in ("Matches 1", "Missing", "Differences to check: TOTP"):
+                self.assertIn(label, output.getvalue())
+            for secret in ("password-canary", "totp-canary"):
+                self.assertNotIn(secret, output.getvalue())

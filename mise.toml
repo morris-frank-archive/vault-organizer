@@ -21,3 +21,7 @@ run = [
   "gitleaks dir . --redact --verbose",
   "uv run --script vault_organizer.py --help",
 ]
+
+[tasks."vault:organize"]
+description = "Guide catalog export and plan approval in a private terminal"
+run = "uv run --script vault_organizer.py guide"

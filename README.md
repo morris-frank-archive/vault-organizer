@@ -34,24 +34,15 @@ Run `mise install` in the checkout. Install the
 ## Usage
 
 Use a private OS account or isolated environment inaccessible to the agent.
-Keep the CLI profile, session, state directory, and review terminal there.
-Avoid shell tracing and terminal recording. Unlock a dedicated CLI profile
-in that environment. Start with a synthetic vault.
+Run `mise run vault:organize` from that terminal. Choose **Create a catalog**
+and enter a private working directory. The guide handles Bitwarden sign-in
+and asks which labels to include. Once you have the agent's plan, run the
+same task, choose **Review an agent plan**, and use the same working directory.
 
-```sh
-umask 077
-export BITWARDENCLI_APPDATA_DIR=/absolute/private/path/bw-profile
-bw config server https://your-vault.example
-bw login
-export BW_SESSION="$(bw unlock --raw)"
-state=/absolute/private/path/catalog-run
-uv run --script vault_organizer.py --state "$state" catalog --include-labels --include-hosts
-```
-
-The optional flags include titles and folder names, and HTTP(S) hostnames,
-respectively. Both can reveal private information. Review and redact
-`catalog.json` before sharing a copy. Keep `private.json` local. The catalog
-starts from allowlisted fields and carries neither saved usernames nor full URLs.
+Item names, folder names, and hostnames can reveal private information.
+Choose which labels to include during catalog creation. Sharing the generated
+prompt authorizes the agent to read the named `catalog.json`. Keep `private.json`
+local. The catalog carries neither saved usernames nor full URLs.
 
 Ask the agent for a JSON plan using the catalog's actual ID and item IDs:
 
@@ -76,12 +67,7 @@ apply. Review flags ask you to enter any new value locally. URL review
 allows keeping, replacing, removing, or adding a target. New and replacement
 URLs use Exact match. Username edits only change the value stored in the vault.
 
-```sh
-uv run --script vault_organizer.py --state "$state" review /path/to/plan.json
-uv run --script vault_organizer.py --state "$state" apply /path/to/plan.json
-bw lock
-unset BW_SESSION
-```
+For direct CLI usage, run `uv run --script vault_organizer.py --help`.
 
 Apply checks item revisions before writing. If a batch stops partway through,
 read the count of acknowledged edits, check the vault, and make a fresh
