@@ -1,0 +1,23 @@
+# mise is the single source of truth for the toolchain; exact versions in mise.lock.
+min_version = "2026.10.17"
+
+[settings]
+lockfile = true
+
+[tools]
+uv = "0.11"
+ruff = "0.17"
+prek = "latest"     # pre-1.0
+gitleaks = "8"
+
+[hooks]
+postinstall = ["prek install", "prek install -t pre-push"]
+
+[tasks.check]
+description = "Everything CI runs"
+run = [
+  "prek run --all-files",
+  "PYTHONPATH=. uv run --no-project --python 3.13 python -m unittest discover tests",
+  "gitleaks dir . --redact --verbose",
+  "uv run --script vault_organizer.py --help",
+]

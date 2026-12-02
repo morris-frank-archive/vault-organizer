@@ -1,0 +1,9 @@
+# The CLI is a standard-library PEP 723 script.
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S"]
+# The only subprocess is the installed Bitwarden CLI with a fixed argv shape.
+ignore = ["S603", "S607"]
